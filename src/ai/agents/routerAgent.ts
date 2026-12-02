@@ -1,11 +1,13 @@
+import type { ToolArguments, ToolSchema } from "../../core/tool";
+
 export interface RouteDecision {
     action: "TOOL_CALL" | "CHAT";
     toolName?: string;
-    parameters?: Record<string, any>;
+    parameters?: ToolArguments;
     reasoning: string;
 }
 
-export async function runRouterAgent(userMessage: string, availableTools: any[]): Promise<RouteDecision> {
+export async function runRouterAgent(userMessage: string, availableTools: ToolSchema[]): Promise<RouteDecision> {
     const OLLAMA_URL = "http://localhost:11434/api/chat";
     const MODEL = "llama3.2:3b";
 

@@ -116,7 +116,7 @@ export const openApplicationTool: Tool = {
         }
 
         if (!appName) {
-            return { output: "D.A.I.S.Y > Qual aplicativo deseja que eu abra, Mestre?", awaitInput: true };
+            return { output: "D.A.I.S.Y > Qual aplicativo deseja que eu abra, Mestre? Digite cancelar para desistir.", awaitInput: true };
         }
 
         const application = applications[appName];

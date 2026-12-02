@@ -1,4 +1,6 @@
-import type { Tool, ToolResult } from "./tool";
+import type { Tool, ToolArguments, ToolResult, ToolSchema } from "./tool";
+
+const modelReadOnlyTools = new Set(["system_info", "memory_info"]);
 
 export class ToolManager {
 
@@ -43,41 +45,54 @@ export class ToolManager {
     }
 
     async execute(input: string): Promise<ToolResult | null> {
-
         const command = this.normalize(input);
+        const registeredCommand = this.tools.get(command);
 
-        // Se alguma ferramenta estiver esperando
-        // uma resposta do usuário
-        if (this.pendingTool) {
-
-            const tool = this.pendingTool;
-
+        if (this.pendingTool && command === "cancelar") {
             this.pendingTool = undefined;
-
-            const result = await tool.execute(command);
-
-            if (result.awaitInput) {
-                this.pendingTool = tool;
-            }
-
-            return result;
+            return { output: "D.A.I.S.Y > Solicitação cancelada." };
         }
 
-        const tool = this.resolve(command);
+        // Durante uma solicitação pendente, os aliases de saída têm prioridade.
+        const tool = registeredCommand?.name === "exit"
+            ? registeredCommand
+            : this.pendingTool ?? this.resolve(command);
 
-        // Nenhuma Tool reconheceu
-        // Devolve null para o index.ts mandar ao Ollama
+        this.pendingTool = undefined;
         if (!tool) {
             return null;
         }
 
         const result = await tool.execute(command);
-
-        if (result.awaitInput) {
+        if (result.awaitInput && !result.shouldExit) {
             this.pendingTool = tool;
         }
-
         return result;
+    }
+
+    listModelSchemas(): ToolSchema[] {
+        return this.list().flatMap(tool => {
+            const schema = tool.schema;
+            return schema && this.isModelReadOnly(tool) ? [schema] : [];
+        });
+    }
+
+    async executeModelQuery(
+        name: string,
+        args?: ToolArguments
+    ): Promise<ToolResult | null> {
+        const tool = this.getByName(name);
+        if (!tool || tool.schema?.function.name !== name || !this.isModelReadOnly(tool)) {
+            return null;
+        }
+
+        return tool.execute(args);
+    }
+
+    private isModelReadOnly(tool: Tool): boolean {
+        return tool.risk === "safe" &&
+            tool.schema?.function.name === tool.name &&
+            modelReadOnlyTools.has(tool.name);
     }
 
     list(): Tool[] {
