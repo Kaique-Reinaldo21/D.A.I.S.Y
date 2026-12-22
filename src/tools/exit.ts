@@ -11,6 +11,7 @@ export const exitTool: Tool = {
         "boa noite daisy"
     ],
 
+    risk: "safe",
     description: "Encerra a D.A.I.S.Y.",
 
     execute() {

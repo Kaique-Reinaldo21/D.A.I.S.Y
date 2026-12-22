@@ -1,6 +1,9 @@
-import * as readline from "node:readline";
+import { once } from "node:events";
+import { boundedLines } from "./cli/boundedLines";
 
 import { processTurn } from "./cli/processTurn";
+import { ToolSession } from "./cli/toolSession";
+import { SecurityManager } from "./security/securityManager";
 import { ToolManager } from "./core/toolManager";
 
 import { systemInfoTool } from "./tools/systemInfo";
@@ -11,19 +14,18 @@ import { exitTool } from "./tools/exit";
 import { createHelpTool } from "./tools/help";
 import { openApplicationTool } from "./tools/openApplication";
 
-import { chatWithOllama } from "./ai/ollamaClient";
+import { createOllamaChat } from "./ai/ollamaClient";
 import { runRouterAgent } from "./ai/agents/routerAgent";
+
+if (process.getuid?.() === 0 || process.geteuid?.() === 0) {
+    console.error("D.A.I.S.Y > Execute com um usuário sem privilégios de root.");
+    process.exit(1);
+}
 
 const assistantName: string = "D.A.I.S.Y.";
 
 console.log(`\n${assistantName}`);
 console.log("Dynamic Autonomous Intelligence System for You\n");
-
-
-const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout
-});
 
 
 const toolManager = new ToolManager();
@@ -43,27 +45,60 @@ toolManager.register(
 );
 
 
+toolManager.seal();
+const shutdown = new AbortController();
+const session = new ToolSession(
+    toolManager, new SecurityManager(name => toolManager.getByName(name)),
+    process.stdin.isTTY === true && process.stdout.isTTY === true
+);
+function close(): void {
+    session.close();
+    shutdown.abort();
+    process.stdin.destroy();
+}
+process.once("SIGINT", close);
+
 const turnDependencies = {
+    session,
     tools: toolManager,
-    route: runRouterAgent,
-    chat: chatWithOllama
+    route: (input: string, tools: ReturnType<ToolManager["listModelSchemas"]>) =>
+        runRouterAgent(input, tools, shutdown.signal),
+    chat: createOllamaChat(undefined, shutdown.signal)
 };
 
-function startAssistant(): void {
-    rl.question("Você > ", async (message) => {
-        try {
-            const result = await processTurn(message, turnDependencies);
-            console.log(result.output);
-            if (result.shouldExit) {
-                rl.close();
-                return;
-            }
-        } catch (error) {
-            console.error("D.A.I.S.Y > Não foi possível processar este turno.", error);
-        }
-
-        startAssistant();
-    });
+async function write(text: string): Promise<void> {
+    if (!process.stdout.write(text)) {
+        await once(process.stdout, "drain", { signal: shutdown.signal });
+    }
 }
 
-startAssistant();
+async function startAssistant(): Promise<void> {
+    try {
+        await write("Você > ");
+        for await (const message of boundedLines(process.stdin)) {
+            if (shutdown.signal.aborted) break;
+            try {
+                if (message === null) {
+                    await session.local("cancelar");
+                    await write("D.A.I.S.Y > Entrada inválida ou muito longa. Solicitação descartada.\n");
+                } else {
+                    const result = await processTurn(message, turnDependencies);
+                    if (shutdown.signal.aborted) break;
+                    await write(result.output + "\n");
+                    if (result.shouldExit) break;
+                }
+            } catch {
+                if (shutdown.signal.aborted) break;
+                await session.local("cancelar");
+                await write("D.A.I.S.Y > Não foi possível processar este turno.\n");
+            }
+            await write("Você > ");
+        }
+    } catch {
+        if (!shutdown.signal.aborted) console.error("D.A.I.S.Y > Falha de leitura.");
+    } finally {
+        close();
+    }
+}
+
+void startAssistant();

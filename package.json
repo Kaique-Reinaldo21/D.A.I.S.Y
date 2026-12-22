@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx src/index.ts",
     "build": "tsc",
-    "test": "node --import tsx --test --test-isolation=none tests/processTurn.test.ts"
+    "test": "node --import tsx --test --test-isolation=none tests/*.test.ts"
   },
   "keywords": [],
   "author": "",

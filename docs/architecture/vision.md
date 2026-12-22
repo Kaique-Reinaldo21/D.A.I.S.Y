@@ -29,4 +29,6 @@ O conceito **Event Horizon Loop — Solar Ember** usa um buraco negro central en
 | Horizon Gold | `#FFC247` |
 | Stellar Light | `#FFF1DC` |
 
-Na Sprint 01, o Router pode solicitar apenas as consultas de sistema e RAM. Comandos locais reconhecidos encerram o turno e preservam a execução pela CLI. Durante uma solicitação pendente, `cancelar` descarta a entrada aguardada, e os aliases de saída encerram a sessão. A confirmação humana para ações sensíveis faz parte da Security Foundation planejada para a Sprint 02.
+Na Sprint 02, a CLI e o Router usam o mesmo executor autorizado. O Router pode solicitar consultas de sistema e RAM. Para abrir um aplicativo, a CLI apresenta os argumentos validados e exige confirmação humana de uso único. A autenticação remota e a auditoria persistente continuam planejadas.
+
+Consulte o [modelo de ameaças](../security/threat-model.md) e o [fluxo de autorização](../security/authorization.md).

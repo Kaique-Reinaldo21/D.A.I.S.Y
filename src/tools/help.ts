@@ -13,6 +13,7 @@ export function createHelpTool(toolManager: ToolManager): Tool {
             "help"
         ],
 
+        risk: "safe",
         description: "Exibe a lista de comandos disponíveis.",
 
         execute() {

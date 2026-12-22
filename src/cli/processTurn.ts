@@ -1,37 +1,43 @@
-import type { chatWithOllama } from "../ai/ollamaClient";
-import type { runRouterAgent } from "../ai/agents/routerAgent";
-import type { ToolResult } from "../core/tool";
+import { looksSensitive, printable } from "../security/content";
+import type { OllamaChat } from "../ai/ollamaClient";
+import { parseRouteDecision } from "../ai/agents/routerAgent";
+import type { ToolResult, ToolSchema } from "../core/tool";
 import type { ToolManager } from "../core/toolManager";
+import type { ToolSession } from "./toolSession";
 
 interface TurnDependencies {
     tools: ToolManager;
-    route: typeof runRouterAgent;
-    chat: typeof chatWithOllama;
+    session: ToolSession;
+    route: (input: string, schemas: ToolSchema[]) => Promise<unknown>;
+    chat: OllamaChat;
 }
 
 export async function processTurn(
     message: string,
-    { tools, route, chat }: TurnDependencies
+    { tools, session, route, chat }: TurnDependencies
 ): Promise<ToolResult> {
-    const localResult = await tools.execute(message);
-    if (localResult !== null) {
-        return localResult;
-    }
+    const localResult = await session.local(message);
+    if (localResult !== null) return localResult;
 
-    const decision = await route(message, tools.listModelSchemas());
+    if (looksSensitive(message)) {
+        return { output: "D.A.I.S.Y > Remova possíveis credenciais ou dados pessoais antes de enviar." };
+    }
+    const decision = parseRouteDecision(await route(message, tools.listModelSchemas()));
+    if (!decision) return { output: "D.A.I.S.Y > Resposta inválida do Router." };
+
     if (decision.action === "TOOL_CALL") {
-        const result = typeof decision.toolName === "string"
-            ? await tools.executeModelQuery(decision.toolName, decision.parameters)
-            : null;
-
-        if (!result) {
-            return { output: "D.A.I.S.Y > Esta ferramenta não está disponível para o modelo." };
-        }
-
-        const response = await chat(null, [], [{ role: "tool", content: result.output }]);
-        return { output: `D.A.I.S.Y > ${response.content}` };
+        const result = await session.query(decision.toolName, decision.parameters);
+        if (result.modelOutput === undefined) return result;
+        const response = await chat(message, [], [{ role: "tool", content: result.modelOutput }]);
+        return modelResult(response.content);
     }
 
-    const response = await chat(message);
-    return { output: `D.A.I.S.Y > ${response.content}` };
+    return modelResult((await chat(message)).content);
+}
+
+function modelResult(content: string): ToolResult {
+    if (typeof content !== "string" || content.length > 8192 || looksSensitive(content)) {
+        return { output: "D.A.I.S.Y > Conteúdo do modelo bloqueado." };
+    }
+    return { output: `Modelo local > ${printable(content).replaceAll("\n", "\n  │ ")}` };
 }

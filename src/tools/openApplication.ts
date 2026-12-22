@@ -3,68 +3,35 @@ import type { Tool } from "../core/tool";
 
 interface Application {
     command: string;
-    args: string[];
+    args: readonly string[];
 }
 
-const applications: Record<string, Application> = {
+const applications = new Map<string, Application>([
+    ["brave", { command: "/usr/bin/brave-browser", args: [] }],
+    ["firefox", { command: "/usr/bin/flatpak", args: ["run", "org.mozilla.firefox"] }],
+    ["vscode", { command: "/usr/bin/flatpak", args: ["run", "com.visualstudio.code"] }],
+    ["terminal", { command: "/usr/bin/gnome-terminal", args: [] }],
+    ["discord", { command: "/snap/bin/discord", args: [] }],
+    ["steam", { command: "/usr/bin/flatpak", args: ["run", "com.valvesoftware.Steam"] }]
+]);
 
-    brave: {
-        command: "brave-browser",
-        args: []
-    },
+const commandPrefix = /^(?:open_application|open|abrir|abra)(?:\s+|$)/;
 
-    firefox: {
-        command: "flatpak",
-        args: [
-            "run",
-            "org.mozilla.firefox"
-        ]
-    },
-
-    vscode: {
-        command: "flatpak",
-        args: [
-            "run",
-            "com.visualstudio.code"
-        ]
-    },
-
-    terminal: {
-        command: "gnome-terminal",
-        args: []
-    },
-
-    discord: {
-        command: "/snap/bin/discord",
-        args: []
-    },
-
-    steam: {
-        command: "flatpak",
-        args: [
-            "run",
-            "com.valvesoftware.Steam"
-        ]
+function launch(application: Application): Promise<void> {
+    const env: NodeJS.ProcessEnv = {};
+    for (const name of [
+        "HOME", "USER", "LANG", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY",
+        "XDG_RUNTIME_DIR", "XDG_SESSION_TYPE", "XDG_DATA_DIRS", "DBUS_SESSION_BUS_ADDRESS"
+    ]) {
+        if (process.env[name] !== undefined) env[name] = process.env[name];
     }
-};
-
-function openApplication(
-    application: Application
-): Promise<void> {
+    env.PATH = "/usr/bin:/bin";
 
     return new Promise((resolve, reject) => {
-
-        const child = spawn(
-            application.command,
-            application.args,
-            {
-                detached: true,
-                stdio: "ignore"
-            }
-        );
-
-        child.once("error", reject);
-
+        const child = spawn(application.command, application.args, {
+            detached: true, stdio: "ignore", shell: false, env
+        });
+        child.on("error", reject);
         child.once("spawn", () => {
             child.unref();
             resolve();
@@ -72,63 +39,41 @@ function openApplication(
     });
 }
 
-export const openApplicationTool: Tool = {
-    name: "open_application",
-    aliases: [ "abrir", "abra", "open"],
-    description: "Abre aplicativos instalados no computador.",
-    schema: {
-        type: "function",
-        function: {
-            name: "open_application",
-            description: "Abre um aplicativo no computador (ex: brave, firefox, vscode, discord).",
-            parameters: {
-                type: "object",
-                properties: {
-                    appName: {
-                        type: "string",
-                        description: "O nome do aplicativo para abrir, em letras minúsculas."
-                    }
-                },
-                required: ["appName"]
+export function createOpenApplicationTool(start: (app: Application) => Promise<void> = launch): Tool {
+    return {
+        name: "open_application",
+        aliases: ["abrir", "abra", "open"],
+        risk: "confirmation",
+        description: "Solicita a abertura de um aplicativo permitido.",
+        schema: {
+            type: "function",
+            function: {
+                name: "open_application",
+                description: "Abre um aplicativo permitido após confirmação humana.",
+                parameters: {
+                    type: "object",
+                    properties: { appName: { type: "string", maxLength: 24, enum: [...applications.keys()] } },
+                    required: ["appName"]
+                }
             }
+        },
+        match(input) {
+            return commandPrefix.test(input);
+        },
+        prepare(input) {
+            const appName = input.replace(commandPrefix, "").trim();
+            return appName ? { appName } : undefined;
+        },
+        inputPrompt: "D.A.I.S.Y > Qual aplicativo deseja abrir? Digite cancelar para desistir.",
+        async execute(input) {
+            const appName = input.appName;
+            const app = Object.hasOwn(input, "appName") && typeof appName === "string"
+                ? applications.get(appName) : undefined;
+            if (!app) throw new Error("Aplicativo fora da lista permitida.");
+            await start(app);
+            return { output: `D.A.I.S.Y > Processo de abertura de ${appName} iniciado. A janela ainda não foi verificada.` };
         }
-    },
-    match(input: string): boolean {
-        return (
-            input === "open" ||
-            input === "abrir" ||
-            input === "abra" ||
-            input.startsWith("open ") ||
-            input.startsWith("abrir ") ||
-            input.startsWith("abra ")
-        );
-    },
-    async execute(input?: string | Record<string, any>){
-      let appName = "";
+    };
+}
 
-        // Se o input vier da IA, será um objeto
-        if (typeof input === "object" && input !== null) {
-            appName = input.appName || "";
-        } 
-        // Se vier do terminal via texto
-        else if (typeof input === "string") {
-            appName = input.replace(/^(open|abrir|abra)\s*/, "").trim().toLowerCase();
-        }
-
-        if (!appName) {
-            return { output: "D.A.I.S.Y > Qual aplicativo deseja que eu abra, Mestre? Digite cancelar para desistir.", awaitInput: true };
-        }
-
-        const application = applications[appName];
-        if (!application) {
-            return { output: `O aplicativo "${appName}" não está cadastrado.` };
-        }
-
-        try {
-            await openApplication(application);
-            return { output: `Abrindo ${appName}...` };
-        } catch (error) {
-            return { output: `Erro ao abrir ${appName}: ${error}` };
-        }
-    }
-};
+export const openApplicationTool = createOpenApplicationTool();
