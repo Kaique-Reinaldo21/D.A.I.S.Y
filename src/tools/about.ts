@@ -10,6 +10,7 @@ export const aboutTool: Tool = {
         "informacoes"
     ],
 
+    risk: "safe",
     description: "Exibe informações sobre a D.A.I.S.Y.",
 
     execute() {

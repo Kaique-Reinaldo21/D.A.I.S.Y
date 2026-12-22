@@ -1,92 +1,50 @@
-import type { Tool, ToolResult } from "./tool";
+import type { Tool, ToolSchema } from "./tool";
+import { authorize, canonicalName } from "../security/securityPolicy";
+
+function freezeSchema(value: unknown): void {
+    if (!value || typeof value !== "object" || Object.isFrozen(value)) return;
+    Object.freeze(value);
+    for (const child of Object.values(value)) freezeSchema(child);
+}
 
 export class ToolManager {
+    #tools = new Map<string, Tool>();
+    #commands = new Map<string, Tool>();
 
-    private tools = new Map<string, Tool>();
+    #sealed = false;
 
-    private pendingTool?: Tool;
-
-    register(tool: Tool): void {
-
-        const commands = [
-            tool.name,
-            ...tool.aliases
-        ];
-
-        for (const command of commands) {
-            this.tools.set(
-                this.normalize(command),
-                tool
-            );
-        }
+    seal(): void {
+        this.#sealed = true;
     }
 
-    // Apenas localiza; match() deve atuar como um predicado sem efeitos colaterais.
-    resolve(input: string): Tool | undefined {
+    register(tool: Tool): void {
+        if (this.#sealed) throw new Error("Catálogo fechado.");
+        const commands = [tool.name, ...tool.aliases].map(command => command.trim().toLowerCase());
+        if (!canonicalName(tool.name) || commands.some(command => !command || this.#commands.has(command))) {
+            throw new Error("Nome ou alias de ferramenta inválido ou em uso.");
+        }
+        const schema = structuredClone(tool.schema);
+        freezeSchema(schema);
+        tool = Object.freeze({ ...tool, aliases: [...tool.aliases], schema });
+        Object.freeze(tool.aliases);
+        this.#tools.set(tool.name, tool);
+        for (const command of commands) this.#commands.set(command, tool);
+    }
 
-        const command = this.normalize(input);
-
-        return this.tools.get(command) ?? this.list().find(
-            tool => tool.match?.(command)
-        );
+    resolve(command: string): Tool | undefined {
+        return this.#commands.get(command) ?? this.list().find(tool => tool.match?.(command));
     }
 
     getByName(name: string): Tool | undefined {
-
-        const normalizedName = this.normalize(name);
-
-        return this.list().find(tool =>
-            this.normalize(tool.name) === normalizedName ||
-            (tool.schema !== undefined &&
-                this.normalize(tool.schema.function.name) === normalizedName)
-        );
+        return this.#tools.get(name);
     }
 
-    async execute(input: string): Promise<ToolResult | null> {
-
-        const command = this.normalize(input);
-
-        // Se alguma ferramenta estiver esperando
-        // uma resposta do usuário
-        if (this.pendingTool) {
-
-            const tool = this.pendingTool;
-
-            this.pendingTool = undefined;
-
-            const result = await tool.execute(command);
-
-            if (result.awaitInput) {
-                this.pendingTool = tool;
-            }
-
-            return result;
-        }
-
-        const tool = this.resolve(command);
-
-        // Nenhuma Tool reconheceu
-        // Devolve null para o index.ts mandar ao Ollama
-        if (!tool) {
-            return null;
-        }
-
-        const result = await tool.execute(command);
-
-        if (result.awaitInput) {
-            this.pendingTool = tool;
-        }
-
-        return result;
+    listModelSchemas(): ToolSchema[] {
+        return this.list().flatMap(tool =>
+            tool.schema && authorize(tool, "model") === "allow" ? [tool.schema] : []);
     }
 
     list(): Tool[] {
-        return [...new Set(this.tools.values())];
-    }
-
-    private normalize(command: string): string {
-        return command
-            .trim()
-            .toLowerCase();
+        return [...this.#tools.values()];
     }
 }

@@ -38,7 +38,7 @@ export const memoryInfoTool: Tool = {
             }
         }
     },
-    execute(): { output: string; data: MemoryInfo; shouldExit: boolean } {
+    execute(): { output: string; modelOutput: string; data: MemoryInfo; shouldExit: boolean } {
         const info = getMemoryInfo();
         return {
             output: `D.A.I.S.Y > Informações da Memória:\n` +
@@ -46,6 +46,7 @@ export const memoryInfoTool: Tool = {
                 `Memória Livre (GB): ${info.freeGB.toFixed(2)}\n` +
                 `Memória Usada (GB): ${info.usedGB.toFixed(2)}\n` +
                 `Uso da RAM: ${info.usedPercent.toFixed(2)}%`,
+            modelOutput: `RAM total: ${info.totalGB.toFixed(2)} GB, uso: ${info.usedPercent.toFixed(2)}%.`,
             data: info,
             shouldExit: false
         };

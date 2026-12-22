@@ -24,11 +24,11 @@ function normalizeLimit(value: unknown): number {
 export async function getProcessInfo(limit: unknown = DEFAULT_LIMIT): Promise<ProcessInfo[]> {
     const processLimit = normalizeLimit(limit);
     const { stdout } = await execFileAsync(
-        "ps",
+        "/usr/bin/ps",
         ["-eo", "pid=,pcpu=,pmem=,comm=", "--sort=-pcpu"],
         {
             encoding: "utf8",
-            env: { ...process.env, LC_ALL: "C" },
+            env: { PATH: "/usr/bin:/bin", LC_ALL: "C" },
             timeout: 5000,
             maxBuffer: 4 * 1024 * 1024
         }
@@ -69,6 +69,9 @@ export const processInfoTool: Tool = {
                 properties: {
                     limit: {
                         type: "number",
+                        min: 1,
+                        max: MAX_LIMIT,
+                        integer: true,
                         description: "Quantidade máxima de processos a retornar. Padrão: 10; máximo: 50."
                     }
                 }
@@ -76,7 +79,7 @@ export const processInfoTool: Tool = {
         }
     },
     async execute(input): Promise<ToolResult> {
-        const limit = typeof input === "object" && input !== null ? input.limit : undefined;
+        const limit = input.limit;
 
         try {
             const processes = await getProcessInfo(limit);

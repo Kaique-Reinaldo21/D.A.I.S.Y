@@ -1,5 +1,6 @@
 export interface ToolResult {
     output: string;
+    modelOutput?: string;
 
     // Resultado bruto opcional da ferramenta.
     // Futuramente será enviado para a IA.
@@ -12,9 +13,13 @@ export interface ToolResult {
 export type ToolArguments = Record<string, unknown>;
 
 export interface ToolParameter {
-    type: "string" | "number" | "boolean" | "object" | "array";
+    type: "string" | "number" | "boolean";
     description?: string;
-    enum?: string[];
+    enum?: readonly string[];
+    min?: number;
+    max?: number;
+    maxLength?: number;
+    integer?: boolean;
 }
 
 export interface ToolSchema {
@@ -44,15 +49,9 @@ export interface Tool {
 
     schema?: ToolSchema;
 
-    /*
-     * Por enquanto é opcional para não quebrar
-     * todas as Tools existentes de uma vez.
-     */
-    risk?: ToolRisk;
-
+    risk: ToolRisk;
     match?(input: string): boolean;
-
-    execute(
-        input?: string | ToolArguments
-    ): ToolResult | Promise<ToolResult>;
+    prepare?(input: string): ToolArguments | undefined;
+    inputPrompt?: string;
+    execute(input: Readonly<ToolArguments>, signal?: AbortSignal): ToolResult | Promise<ToolResult>;
 }

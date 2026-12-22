@@ -77,6 +77,8 @@ export const systemInfoTool: Tool = {
                 `Modelo da CPU: ${info.cpuModel}\n` +
                 `Processadores lógicos da CPU: ${info.logicalCpuCount}\n` +
                 `Tempo de Atividade (s): ${info.uptime.toFixed(0)} segundos\n`,
+            modelOutput: `Sistema: ${info.platform}, arquitetura ${info.architecture}, ` +
+                `${info.logicalCpuCount} núcleos lógicos.`,
             data: info,
             shouldExit: false
         }
