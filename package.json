@@ -1,20 +1,30 @@
 {
   "name": "d.a.i.s.y",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Local-first Linux CLI assistant with Ollama and policy-controlled tools.",
+  "main": "dist/index.js",
   "scripts": {
     "dev": "tsx src/index.ts",
     "build": "tsc",
-    "test": "node --import tsx --test --test-isolation=none tests/*.test.ts"
+    "test": "node --import tsx --test --test-isolation=none tests/*.test.ts",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "cli",
+    "ollama",
+    "typescript",
+    "local-first"
+  ],
+  "license": "MIT",
   "type": "commonjs",
   "devDependencies": {
     "@types/node": "^26.5.1",
     "tsx": "^4.23.13",
     "typescript": "^7.0.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaique-Reinaldo21/D.A.I.S.Y.git"
   }
 }

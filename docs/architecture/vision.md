@@ -8,6 +8,19 @@ O fluxo planejado passa por Specifier, Planner, Executor, Cleaner, Hardener e QA
 
 A Security Foundation protege a própria aplicação. Ela concentra autenticação, autorização, validação de argumentos, confirmação humana para ações sensíveis, isolamento de sessões e auditoria. O modelo propõe ações. A política determinística decide, e os adaptadores executam com menor privilégio. A D.A.I.S.Y. opera sem root e sem acesso irrestrito a comandos privilegiados.
 
+## Evolução poliglota
+
+TypeScript strict permanece a base principal. Rust, Python, JavaScript, Ruby, Go e outras linguagens podem ser avaliadas para responsabilidades específicas. A Sprint 02 preserva a arquitetura atual.
+
+Antes de adotar outra linguagem, documente o problema e compare a proposta com uma solução em TypeScript. Demonstre um ganho concreto de segurança, desempenho, produtividade ou manutenção com evidências adequadas ao caso. Considere o custo de integração, as dependências, a complexidade de compilação e distribuição, o consumo de CPU e memória e a superfície de ataque. Se o ganho não justificar os custos, mantenha a implementação atual. Mudanças estruturais significativas e instalação de dependências exigem proposta e aprovação prévia.
+
+Cada integração deve preservar os seguintes controles.
+
+- **Contratos.** Defina interfaces estáveis com entradas, saídas, erros, limites e regras de compatibilidade explícitos. Valide os dados recebidos em tempo de execução.
+- **Isolamento.** Restrinja os recursos e dados acessíveis a cada componente à sua responsabilidade. Documente como o isolamento é aplicado e quais permissões são necessárias.
+- **Autorização.** A Security Foundation decide antes de qualquer efeito protegido. O componente não pode conceder permissões a si mesmo, confirmar ações pelo usuário ou executar por um caminho alternativo. Sem autorização válida, negue a ação.
+- **Verificação.** Testes automatizados de integração devem exercitar o contrato entre os componentes, incluindo sucesso, dados inválidos, incompatibilidade, timeout e negação de acesso. Use dublês para verificar que ações negadas não produzem efeitos.
+
 ## Guardian
 
 O Guardian é a direção planejada para proteger o computador. O monitoramento será independente do modelo, com baixo consumo. O escopo inclui recursos e diagnóstico do sistema, processos suspeitos, varredura de arquivos e downloads, integração com mecanismos consolidados de detecção de malware, conexões e acessos não autorizados, integridade de arquivos, atualizações de segurança, discos e backups.
@@ -31,4 +44,4 @@ O conceito **Event Horizon Loop — Solar Ember** usa um buraco negro central en
 
 Na Sprint 02, a CLI e o Router usam o mesmo executor autorizado. O Router pode solicitar consultas de sistema e RAM. Para abrir um aplicativo, a CLI apresenta os argumentos validados e exige confirmação humana de uso único. A autenticação remota e a auditoria persistente continuam planejadas.
 
-Consulte o [modelo de ameaças](../security/threat-model.md) e o [fluxo de autorização](../security/authorization.md).
+Consulte o [modelo de ameaças](../security/threat-model.md), o [fluxo de autorização](../security/authorization.md) e a [identidade visual](../design/brand.md).

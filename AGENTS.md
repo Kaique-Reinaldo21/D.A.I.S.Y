@@ -1,7 +1,9 @@
 # Instruções de desenvolvimento da D.A.I.S.Y.
 
 - Evolua o projeto incrementalmente. Preserve o histórico Git, alterações locais e os contratos existentes. Aplique SOLID e Clean Code com módulos pequenos, responsabilidades claras e dependências explícitas.
-- Use TypeScript strict. Evite `any`. Trate dados externos como `unknown` e valide estrutura, valores e limites antes de processá-los.
+- Mantenha TypeScript strict como base principal. Evite `any`. Trate dados externos como `unknown` e valide estrutura, valores e limites antes de processá-los.
+- Avalie outras linguagens conforme a [diretriz de evolução poliglota](docs/architecture/vision.md#evolução-poliglota). Justifique cada adoção com benefícios verificáveis e custos de integração e operação. Apresente a proposta e aguarde aprovação antes de mudanças estruturais significativas ou instalação de dependências.
+- Em qualquer linguagem, isole componentes, defina contratos explícitos e interfaces estáveis e cubra a integração com testes automatizados. Nenhum componente pode contornar a Security Foundation ou ampliar as próprias permissões.
 - Preserve a arquitetura multiagente inspirada em Robert C. Martin (Uncle Bob). Dê a cada agente uma responsabilidade distinta. Use gates determinísticos, critérios de aceitação objetivos e ciclos com orçamento e parada explícita.
 - Aplique segurança por padrão e menor privilégio. O modelo propõe ações e a aplicação as autoriza por política determinística. Exija confirmação humana para ações sensíveis. Proíba shell arbitrário e execução da D.A.I.S.Y. como root.
 - Proteja credenciais e dados pessoais. Evite incorporá-los ao código, histórico, testes, logs ou contexto do modelo. Envio de dados para serviços externos requer autorização explícita.
